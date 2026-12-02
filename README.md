@@ -1,9 +1,9 @@
 # SeatSure – Concurrency-Safe Seat Booking System
 
 ## Project Overview
-SeatSure is a seat-booking backend application built using Python, FastAPI, and PostgreSQL.
+SeatSure is a concurrency-safe seat booking backend built using Python, FastAPI, and PostgreSQL.
 
-It is designed to prevent overselling when multiple customers try to book the same seat simultaneously and to prevent duplicate bookings when requests are retried.
+It prevents overselling when multiple customers try to book the same seat simultaneously and prevents duplicate bookings when requests are retried.
 
 ## Technologies Used
 - Python
@@ -13,65 +13,63 @@ It is designed to prevent overselling when multiple customers try to book the sa
 - Git and GitHub
 
 ## Key Features
-- Create seat bookings through a REST API.
-- Prevent two customers from booking the same seat.
-- Use atomic database updates for seat reservation.
-- Support idempotency keys to prevent duplicate bookings.
-- Handle simultaneous booking requests.
-- Store booking information in PostgreSQL.
+- REST API for seat booking.
+- Prevents multiple customers from booking the same seat.
+- Uses atomic database updates to reserve seats safely.
+- Uses idempotency keys to prevent duplicate bookings on retries.
+- Handles simultaneous booking requests.
+- Stores booking information in PostgreSQL.
 
 ## Project Structure
 ```text
 SeatSure/
-│
 ├── .gitignore
+├── README.md
 └── backend/
     ├── main.py
     ├── database.py
-    └── concurrency_test.py
+    ├── concurrency_test.py
+    └── schema.sql
 ```
 
 ## Setup Instructions
-
 1. Install Python and PostgreSQL.
 2. Create a PostgreSQL database named `seatsure_db`.
-3. Configure the database connection using environment variables in a `.env` file inside the backend folder.
+3. Configure database environment variables in a `.env` file inside the backend folder.
 4. Create and activate a Python virtual environment.
 5. Install the required packages:
-   - fastapi
-   - uvicorn
-   - sqlalchemy
-   - psycopg
-   - python-dotenv
+
+```bash
+pip install fastapi uvicorn sqlalchemy psycopg python-dotenv
+```
 
 ## Run the Application
 
-Open PowerShell inside the backend folder and activate the virtual environment.
-
-Run:
+Open PowerShell inside the backend folder, activate the virtual environment, and run:
 
 ```bash
 uvicorn main:app --reload
 ```
 
-Open the API documentation:
+Open API documentation:
 
-http://127.0.0.1:8000/docs
+`http://127.0.0.1:8000/docs`
 
 ## Concurrency Testing
 
-Run the simultaneous booking test:
+Run:
 
 ```bash
 python concurrency_test.py
 ```
 
-The test sends 10 simultaneous booking requests for the same seat.
+The test sends 10 simultaneous booking requests for each of three seats.
 
-Expected result:
-- 1 successful booking
-- 9 conflict responses
-- No overselling
+Expected result for each seat:
+- 1 successful booking.
+- 9 conflict responses.
+- No overselling.
 
 ## Project Status
-Core booking API implemented and initial concurrency testing passed. Further retry-handling improvements and final verification are in progress.
+
+Core booking API implemented successfully. Concurrent booking tests passed for three seats, with one successful booking and nine conflict responses per seat. The project uses atomic seat updates, database constraints, and idempotency keys to protect booking operations.
