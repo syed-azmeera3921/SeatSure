@@ -45,7 +45,17 @@ def create_booking(
     db: Session = Depends(get_db)
 ):
     try:
-        # 1. Check whether this request was already processed
+        # 1. Lock requests using the same idempotency key
+        db.execute(
+            text("""
+                SELECT pg_advisory_xact_lock(
+                    hashtextextended(:key, 0)
+                )
+            """),
+            {"key": request.idempotency_key}
+        )
+
+        # 2. Check whether this request was already processed
         existing = db.execute(
             text("""
                 SELECT id, seat_id, customer_name,
@@ -57,12 +67,13 @@ def create_booking(
         ).mappings().first()
 
         if existing:
+            db.commit()
             return {
                 "message": "Booking already exists",
                 "booking": dict(existing)
             }
 
-        # 2. Atomically reserve the seat
+        # 3. Atomically reserve the seat
         seat = db.execute(
             text("""
                 UPDATE seats
@@ -81,8 +92,7 @@ def create_booking(
                 detail="Seat is unavailable or does not exist"
             )
 
-        # 3. Insert booking
-        # PostgreSQL automatically generates the booking ID
+        # 4. Insert the booking
         booking = db.execute(
             text("""
                 INSERT INTO bookings
@@ -101,7 +111,7 @@ def create_booking(
 
         booking_id = booking[0]
 
-        # 4. Commit both operations together
+        # 5. Commit the seat and booking together
         db.commit()
 
         return {
@@ -112,6 +122,7 @@ def create_booking(
         }
 
     except HTTPException:
+        db.rollback()
         raise
 
     except Exception as exc:

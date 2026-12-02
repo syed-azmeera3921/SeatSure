@@ -8,16 +8,14 @@ from threading import Barrier
 URL = "http://127.0.0.1:8000/bookings"
 
 TOTAL_REQUESTS = 10
-SEAT_ID = "12"
-
-barrier = Barrier(TOTAL_REQUESTS)
+SEAT_IDS = ["16", "17", "18"]
 
 
-def book_seat(customer_number):
+def book_seat(seat_id, customer_number, barrier):
     data = {
-        "seat_id": SEAT_ID,
+        "seat_id": seat_id,
         "customer_name": f"Customer {customer_number}",
-        "idempotency_key": f"concurrency-seat-12-{customer_number}"
+        "idempotency_key": f"multi-seat-{seat_id}-{customer_number}"
     }
 
     barrier.wait()
@@ -30,38 +28,43 @@ def book_seat(customer_number):
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            return response.status, response.read().decode("utf-8")
-
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status
     except urllib.error.HTTPError as error:
-        return error.code, error.read().decode("utf-8")
-
+        return error.code
     except Exception as error:
-        return "ERROR", str(error)
+        print("ERROR:", error)
+        return "ERROR"
 
 
 if __name__ == "__main__":
-    print("Starting simultaneous booking test...")
-    print(f"Customers: {TOTAL_REQUESTS}")
-    print(f"Target seat: {SEAT_ID}")
-    print("--------------------------------")
+    overall_pass = True
 
-    with ThreadPoolExecutor(max_workers=TOTAL_REQUESTS) as executor:
-        results = list(
-            executor.map(book_seat, range(1, TOTAL_REQUESTS + 1))
-        )
+    for seat_id in SEAT_IDS:
+        print(f"\nTesting Seat {seat_id}...")
+        barrier = Barrier(TOTAL_REQUESTS)
 
-    success_count = sum(1 for status, _ in results if status == 200)
-    conflict_count = sum(1 for status, _ in results if status == 409)
+        with ThreadPoolExecutor(max_workers=TOTAL_REQUESTS) as executor:
+            results = list(
+                executor.map(
+                    lambda number: book_seat(seat_id, number, barrier),
+                    range(1, TOTAL_REQUESTS + 1)
+                )
+            )
 
-    for status, response in results:
-        print(f"Status: {status} | Response: {response}")
+        success = results.count(200)
+        conflicts = results.count(409)
 
-    print("--------------------------------")
-    print("SUCCESSFUL BOOKINGS:", success_count)
-    print("CONFLICT RESPONSES:", conflict_count)
+        print("Successful bookings:", success)
+        print("Conflict responses:", conflicts)
 
-    if success_count == 1 and conflict_count == 9:
-        print("PASS: No overselling! Only one customer booked the seat.")
+        if success == 1 and conflicts == 9:
+            print(f"PASS: Seat {seat_id} was booked only once.")
+        else:
+            print(f"CHECK: Seat {seat_id} needs verification.")
+            overall_pass = False
+
+    if overall_pass:
+        print("\nFINAL RESULT: ALL 3 SEATS PASSED!")
     else:
-        print("CHECK: Results differ from the expected outcome.")
+        print("\nFINAL RESULT: SOME TESTS NEED CHECKING.")
